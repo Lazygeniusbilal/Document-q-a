@@ -119,23 +119,11 @@ export default function Home() {
 
   return (
     <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '2rem',
+      height: '100vh',
+      display: 'grid',
+      gridTemplateColumns: '280px 1fr',
+      overflow: 'hidden',
     }}>
-      <div style={{
-        width: '100%',
-        maxWidth: '900px',
-        display: 'grid',
-        gridTemplateColumns: '280px 1fr',
-        minHeight: '600px',
-        borderRadius: '14px',
-        overflow: 'hidden',
-        border: '0.5px solid rgba(0,0,0,0.18)',
-        boxShadow: '0 8px 40px rgba(0,0,0,0.08)',
-      }}>
 
         {/* ── SIDEBAR ── */}
         <aside style={{
@@ -386,7 +374,6 @@ export default function Home() {
             </button>
           </div>
         </main>
-      </div>
 
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap');
