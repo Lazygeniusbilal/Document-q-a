@@ -10,7 +10,7 @@ interface Message {
 
 type Status = 'idle' | 'uploading' | 'ready' | 'error';
 
-const API = '/api';
+const API = '/api/backend';
 
 export default function Home() {
   const [file, setFile] = useState<File | null>(null);
