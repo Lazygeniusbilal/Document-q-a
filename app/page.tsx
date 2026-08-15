@@ -71,7 +71,7 @@ export default function Home() {
       const res = await fetch(`${API}/question`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ document: q }),
+        body: JSON.stringify({ question: q }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Error');
@@ -109,288 +109,262 @@ export default function Home() {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); }
   }
 
-  const statusColors: Record<Status, { bg: string; color: string; dot: string }> = {
-    idle:      { bg: '#f0efeb', color: '#6b6b66', dot: '#9e9e98' },
-    uploading: { bg: '#FAEEDA', color: '#854F0B', dot: '#EF9F27' },
-    ready:     { bg: '#E1F5EE', color: '#0F6E56', dot: '#1D9E75' },
-    error:     { bg: '#FCEBEB', color: '#A32D2D', dot: '#E24B4A' },
+  const statusClasses: Record<Status, { pill: string; dot: string; text: string }> = {
+    idle:      { pill: 'bg-surface2 border-hint',       dot: 'bg-hint',                                text: 'text-muted' },
+    uploading: { pill: 'bg-warn-bg border-warn',        dot: 'bg-warn animate-[pulse_1.2s_infinite]',   text: 'text-warn-text' },
+    ready:     { pill: 'bg-accent-light border-accent', dot: 'bg-accent',                               text: 'text-accent-dark' },
+    error:     { pill: 'bg-danger-bg border-danger',    dot: 'bg-danger',                               text: 'text-danger-text' },
   };
-  const sc = statusColors[status];
+  const sc = statusClasses[status];
 
   return (
-    <div style={{
-      height: '100vh',
-      display: 'grid',
-      gridTemplateColumns: '280px 1fr',
-      overflow: 'hidden',
-    }}>
+    <div className="h-screen grid grid-cols-[280px_1fr] overflow-hidden">
 
-        {/* ── SIDEBAR ── */}
-        <aside style={{
-          background: '#f0efeb',
-          borderRight: '0.5px solid rgba(0,0,0,0.1)',
-          display: 'flex',
-          flexDirection: 'column',
-          padding: '1.25rem',
-          gap: '1.25rem',
-        }}>
+      {/* ── SIDEBAR ── */}
+      <aside className="bg-surface2 border-r-[0.5px] border-border flex flex-col p-5 gap-6">
 
-          {/* Logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: '1rem', borderBottom: '0.5px solid rgba(0,0,0,0.1)' }}>
-            <div style={{ width: 36, height: 36, background: '#1D9E75', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <line x1="16" y1="13" x2="8" y2="13"/>
-                <line x1="16" y1="17" x2="8" y2="17"/>
-                <polyline points="10 9 9 9 8 9"/>
-              </svg>
+        {/* Logo */}
+        <div className="flex items-center gap-2.5 pb-4 border-b-[0.5px] border-border">
+          <div className="w-10 h-10 bg-gradient-to-br from-accent to-accent-dark rounded-xl flex items-center justify-center shadow-accent-soft">
+            <IconFile className="w-[18px] h-[18px] text-white" />
+          </div>
+          <div>
+            <div className="font-bold text-[15px] tracking-[-0.3px]">DocAsk</div>
+            <div className="text-[11px] text-muted font-mono">PDF · RAG · FastAPI</div>
+          </div>
+        </div>
+
+        {/* Status */}
+        <div className="flex flex-col gap-1.5">
+          <Label>Status</Label>
+          <div className={`inline-flex items-center gap-1.5 py-[5px] px-[10px] rounded-full border-[0.5px] shadow-xs transition-colors duration-300 ${sc.pill}`}>
+            <div className={`w-[7px] h-[7px] rounded-full ${sc.dot}`} />
+            <span className={`text-[11px] font-mono font-medium ${sc.text}`}>
+              {statusMsg}
+            </span>
+          </div>
+        </div>
+
+        {/* Upload zone */}
+        <div className="flex flex-col gap-2">
+          <Label>Upload PDF</Label>
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={e => {
+              e.preventDefault();
+              setIsDragging(false);
+              handleFileSelect(e.dataTransfer.files[0]);
+            }}
+            className={`border-[1.5px] border-dashed rounded-xl py-6 px-4 text-center cursor-pointer transition-all duration-200 ease-out ${
+              isDragging
+                ? 'border-accent bg-accent-light shadow-md scale-[1.02]'
+                : file
+                ? 'border-accent bg-accent-light shadow-xs'
+                : 'border-border2 bg-surface hover:border-hint hover:shadow-xs'
+            }`}
+          >
+            <div className={`mx-auto mb-2 w-11 h-11 rounded-full flex items-center justify-center transition-colors duration-200 ${
+              file ? 'bg-accent text-white' : 'bg-surface2 text-hint'
+            } ${isDragging ? 'animate-[drift-up_1s_ease-in-out_infinite]' : ''}`}>
+              {file ? <IconCheck className="w-5 h-5" /> : <IconUpload className="w-5 h-5" />}
             </div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 15, letterSpacing: '-0.3px' }}>DocAsk</div>
-              <div style={{ fontSize: 11, color: '#6b6b66', fontFamily: "'DM Mono', monospace" }}>PDF · RAG · FastAPI</div>
+            <div className="text-[13px] font-semibold text-text mb-0.5 truncate">
+              {file?.name ?? 'Drop PDF here'}
             </div>
-          </div>
-
-          {/* Status */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <Label>Status</Label>
-            <div style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              padding: '5px 10px', borderRadius: 99,
-              background: sc.bg, border: `0.5px solid ${sc.dot}`,
-            }}>
-              <div style={{
-                width: 7, height: 7, borderRadius: '50%', background: sc.dot,
-                animation: status === 'uploading' ? 'pulse 1.2s infinite' : 'none',
-              }} />
-              <span style={{ fontSize: 11, fontFamily: "'DM Mono', monospace", fontWeight: 500, color: sc.color }}>
-                {statusMsg}
-              </span>
-            </div>
-          </div>
-
-          {/* Upload zone */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <Label>Upload PDF</Label>
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={e => {
-                e.preventDefault();
-                setIsDragging(false);
-                handleFileSelect(e.dataTransfer.files[0]);
-              }}
-              style={{
-                border: `1.5px dashed ${file || isDragging ? '#1D9E75' : 'rgba(0,0,0,0.18)'}`,
-                borderRadius: '8px',
-                padding: '1.25rem 1rem',
-                textAlign: 'center',
-                cursor: 'pointer',
-                background: file || isDragging ? '#E1F5EE' : '#ffffff',
-                transition: 'all 0.2s',
-              }}
-            >
-              <div style={{ fontSize: 26, marginBottom: 6, color: file ? '#1D9E75' : '#9e9e98' }}>
-                {file ? '✓' : '↑'}
-              </div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: '#1a1a18', marginBottom: 2 }}>
-                {file?.name ?? 'Drop PDF here'}
-              </div>
-              <div style={{ fontSize: 11, color: '#9e9e98', fontFamily: "'DM Mono', monospace" }}>
-                {file ? `${(file.size / 1024).toFixed(0)} KB` : 'or click to browse'}
-              </div>
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/pdf"
-              style={{ display: 'none' }}
-              onChange={e => handleFileSelect(e.target.files?.[0])}
-            />
-
-            <button
-              onClick={uploadDoc}
-              disabled={!file || status === 'uploading' || status === 'ready'}
-              style={{
-                width: '100%', padding: '9px', borderRadius: '8px',
-                border: 'none', background: '#1D9E75', color: '#fff',
-                fontFamily: "'Syne', sans-serif", fontSize: 13, fontWeight: 600,
-                cursor: (!file || status === 'uploading' || status === 'ready') ? 'not-allowed' : 'pointer',
-                opacity: (!file || status === 'uploading' || status === 'ready') ? 0.5 : 1,
-                transition: 'opacity 0.2s',
-              }}
-            >
-              {status === 'uploading' ? 'Uploading…' : status === 'ready' ? '✓ Uploaded' : 'Upload to backend'}
-            </button>
-          </div>
-
-          {/* Clear */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <Label>Actions</Label>
-            <button
-              onClick={clearDocs}
-              style={{
-                width: '100%', padding: '8px', borderRadius: '8px',
-                border: '0.5px solid rgba(0,0,0,0.18)', background: '#ffffff',
-                color: '#6b6b66', fontFamily: "'Syne', sans-serif", fontSize: 13,
-                cursor: 'pointer',
-              }}
-            >
-              🗑 Clear documents
-            </button>
-          </div>
-
-          {/* API info */}
-          <div style={{
-            marginTop: 'auto', fontSize: 11, fontFamily: "'DM Mono', monospace",
-            color: '#9e9e98', background: '#ffffff', borderRadius: '8px',
-            border: '0.5px solid rgba(0,0,0,0.1)', padding: '8px 10px', lineHeight: 1.7,
-          }}>
-            localhost:8000<br />
-            POST /document<br />
-            POST /question<br />
-            DELETE /document
-          </div>
-        </aside>
-
-        {/* ── CHAT ── */}
-        <main style={{ display: 'flex', flexDirection: 'column', background: '#ffffff' }}>
-
-          {/* Header */}
-          <div style={{
-            padding: '1rem 1.25rem',
-            borderBottom: '0.5px solid rgba(0,0,0,0.1)',
-            display: 'flex', alignItems: 'center', gap: 10,
-          }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: docReady ? '#1D9E75' : '#9e9e98' }} />
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>Ask your document</div>
-              <div style={{ fontSize: 12, color: '#6b6b66', fontFamily: "'DM Mono', monospace" }}>
-                {docReady ? file?.name : 'Upload a PDF to begin'}
-              </div>
+            <div className="text-[11px] text-hint font-mono">
+              {file ? `${(file.size / 1024).toFixed(0)} KB` : 'or click to browse'}
             </div>
           </div>
 
-          {/* Messages */}
-          <div style={{
-            flex: 1, overflowY: 'auto', padding: '1.25rem',
-            display: 'flex', flexDirection: 'column', gap: '1rem', minHeight: 0,
-          }}>
-            {messages.length === 0 ? (
-              <div style={{
-                flex: 1, display: 'flex', flexDirection: 'column',
-                alignItems: 'center', justifyContent: 'center',
-                color: '#9e9e98', textAlign: 'center', gap: 8,
-              }}>
-                <div style={{ fontSize: 40, marginBottom: 4 }}>📄</div>
-                <div style={{ fontWeight: 600, fontSize: 14, color: '#6b6b66' }}>No document loaded</div>
-                <div style={{ fontSize: 13 }}>Upload a PDF from the sidebar,<br />then ask anything about it.</div>
-              </div>
-            ) : (
-              messages.map(msg => (
-                <div
-                  key={msg.id}
-                  style={{
-                    display: 'flex', gap: 10,
-                    flexDirection: msg.role === 'user' ? 'row-reverse' : 'row',
-                    alignItems: 'flex-start',
-                  }}
-                >
-                  <div style={{
-                    width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 11, fontWeight: 700,
-                    background: msg.role === 'user' ? '#1D9E75' : '#f0efeb',
-                    color: msg.role === 'user' ? '#fff' : '#1a1a18',
-                    border: msg.role === 'ai' ? '0.5px solid rgba(0,0,0,0.18)' : 'none',
-                  }}>
-                    {msg.role === 'user' ? 'You' : 'AI'}
-                  </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            onChange={e => handleFileSelect(e.target.files?.[0])}
+          />
 
-                  <div style={{
-                    maxWidth: '72%', padding: '9px 13px', fontSize: 13, lineHeight: 1.65,
-                    borderRadius: msg.role === 'user' ? '12px 12px 4px 12px' : '12px 12px 12px 4px',
-                    background: msg.role === 'user' ? '#1D9E75' : '#f0efeb',
-                    color: msg.role === 'user' ? '#fff' : '#1a1a18',
-                    border: msg.role === 'ai' ? '0.5px solid rgba(0,0,0,0.1)' : 'none',
-                  }}>
-                    {msg.text === '__typing__' ? (
-                      <div style={{ display: 'flex', gap: 4, alignItems: 'center', padding: '2px 0' }}>
-                        {[0, 1, 2].map(i => (
-                          <div key={i} style={{
-                            width: 6, height: 6, borderRadius: '50%', background: '#6b6b66',
-                            animation: `bounce 1.2s ${i * 0.2}s infinite`,
-                          }} />
-                        ))}
-                      </div>
-                    ) : msg.text}
-                  </div>
+          <button
+            onClick={uploadDoc}
+            disabled={!file || status === 'uploading' || status === 'ready'}
+            className="w-full py-3 rounded-xl border-none bg-gradient-to-r from-accent to-accent-dark text-white text-[13px] font-semibold cursor-pointer shadow-accent transition-all duration-150 ease-out hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:brightness-100 disabled:active:scale-100"
+          >
+            {status === 'uploading' ? 'Uploading…' : status === 'ready' ? '✓ Uploaded' : 'Upload to backend'}
+          </button>
+        </div>
+
+        {/* Clear */}
+        <div className="flex flex-col gap-1.5">
+          <Label>Actions</Label>
+          <button
+            onClick={clearDocs}
+            className="w-full py-2.5 rounded-xl border-[0.5px] border-border2 bg-surface text-muted text-[13px] font-medium cursor-pointer flex items-center justify-center gap-1.5 transition-all duration-150 ease-out hover:border-danger hover:text-danger-text hover:bg-danger-bg active:scale-[0.98]"
+          >
+            <IconTrash className="w-3.5 h-3.5" />
+            Clear documents
+          </button>
+        </div>
+
+        {/* API info */}
+        <div className="mt-auto rounded-xl border-[0.5px] border-border bg-surface shadow-xs px-3 py-3 flex flex-col gap-2.5">
+          <div className="text-[10px] font-mono text-hint tracking-wide">localhost:8000</div>
+          <div className="flex flex-col gap-1.5">
+            <EndpointRow method="POST" path="/document" />
+            <EndpointRow method="POST" path="/question" />
+            <EndpointRow method="DELETE" path="/document" />
+          </div>
+        </div>
+      </aside>
+
+      {/* ── CHAT ── */}
+      <main className="flex flex-col bg-surface">
+
+        {/* Header */}
+        <div className="py-4 px-6 border-b-[0.5px] border-border flex items-center gap-3">
+          <div className={`w-2 h-2 rounded-full transition-all duration-300 ${docReady ? 'bg-accent shadow-[0_0_0_3px_rgba(29,158,117,0.15)]' : 'bg-hint'}`} />
+          <div>
+            <div className="font-semibold text-[15px] tracking-tight">Ask your document</div>
+            <div className="text-xs text-muted font-mono">
+              {docReady ? file?.name : 'Upload a PDF to begin'}
+            </div>
+          </div>
+        </div>
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4 min-h-0">
+          {messages.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
+              <div className="w-16 h-16 rounded-2xl bg-accent-light text-accent flex items-center justify-center shadow-xs">
+                <IconFile className="w-7 h-7" />
+              </div>
+              <div className="font-semibold text-[15px] text-text">No document loaded</div>
+              <div className="text-sm text-hint max-w-[220px] leading-relaxed">Upload a PDF from the sidebar, then ask anything about it.</div>
+            </div>
+          ) : (
+            messages.map(msg => (
+              <div
+                key={msg.id}
+                className={`flex gap-2.5 items-start animate-[message-in_0.25s_ease-out] ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
+              >
+                <div className={`w-[30px] h-[30px] rounded-full flex-shrink-0 flex items-center justify-center text-[11px] font-bold shadow-xs ${
+                  msg.role === 'user' ? 'bg-gradient-to-br from-accent to-accent-dark text-white' : 'bg-surface2 text-text border-[0.5px] border-border2'
+                }`}>
+                  {msg.role === 'user' ? 'You' : 'AI'}
                 </div>
-              ))
-            )}
-            <div ref={messagesEndRef} />
-          </div>
 
-          {/* Input row */}
-          <div style={{
-            padding: '1rem 1.25rem',
-            borderTop: '0.5px solid rgba(0,0,0,0.1)',
-            display: 'flex', gap: 8, alignItems: 'flex-end',
-          }}>
-            <textarea
-              ref={textareaRef}
-              value={question}
-              onChange={e => setQuestion(e.target.value)}
-              onKeyDown={handleKey}
-              disabled={!docReady || isAsking}
-              placeholder="Ask a question about your document… (Enter to send)"
-              rows={1}
-              style={{
-                flex: 1, padding: '9px 12px', borderRadius: '8px',
-                border: '0.5px solid rgba(0,0,0,0.18)', background: '#f0efeb',
-                color: '#1a1a18', fontFamily: "'Syne', sans-serif", fontSize: 13,
-                resize: 'none', outline: 'none', lineHeight: 1.5,
-                opacity: !docReady ? 0.5 : 1,
-              }}
-            />
-            <button
-              onClick={sendQuestion}
-              disabled={!docReady || isAsking || !question.trim()}
-              style={{
-                width: 40, height: 40, flexShrink: 0,
-                borderRadius: '8px', border: 'none',
-                background: '#1D9E75', color: '#fff',
-                fontSize: 18,
-                cursor: (!docReady || isAsking || !question.trim()) ? 'not-allowed' : 'pointer',
-                opacity: (!docReady || isAsking || !question.trim()) ? 0.4 : 1,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                transition: 'opacity 0.15s',
-              }}
-            >
-              ➤
-            </button>
-          </div>
-        </main>
+                <div className={`max-w-[72%] py-3 px-4 text-sm leading-relaxed rounded-tl-xl rounded-tr-xl ${
+                  msg.role === 'user'
+                    ? 'rounded-br-[4px] rounded-bl-xl bg-gradient-to-br from-accent to-accent-dark text-white shadow-accent-soft'
+                    : 'rounded-br-xl rounded-bl-[4px] bg-surface2 text-text border-[0.5px] border-border shadow-xs'
+                }`}>
+                  {msg.text === '__typing__' ? (
+                    <div className="flex gap-1 items-center py-[2px]">
+                      {[0, 1, 2].map(i => (
+                        <div
+                          key={i}
+                          className="w-1.5 h-1.5 rounded-full bg-muted animate-[bounce_1.2s_infinite]"
+                          style={{ animationDelay: `${i * 0.2}s` }}
+                        />
+                      ))}
+                    </div>
+                  ) : msg.text}
+                </div>
+              </div>
+            ))
+          )}
+          <div ref={messagesEndRef} />
+        </div>
 
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap');
-        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
-        @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-6px)} }
-      `}</style>
+        {/* Input row */}
+        <div className="py-4 px-6 border-t-[0.5px] border-border flex gap-2.5 items-end">
+          <textarea
+            ref={textareaRef}
+            value={question}
+            onChange={e => setQuestion(e.target.value)}
+            onKeyDown={handleKey}
+            disabled={!docReady || isAsking}
+            placeholder="Ask a question about your document… (Enter to send)"
+            rows={1}
+            className="flex-1 py-3.5 px-4 rounded-xl border-[1.5px] border-border2 bg-surface2 text-text text-sm resize-none outline-none leading-normal transition-all duration-200 ease-out focus:border-accent focus:bg-surface focus:shadow-[0_0_0_3px_rgba(29,158,117,0.12)] disabled:opacity-50"
+          />
+          <button
+            onClick={sendQuestion}
+            disabled={!docReady || isAsking || !question.trim()}
+            className="h-[52px] w-[52px] flex-shrink-0 rounded-xl border-none bg-gradient-to-br from-accent to-accent-dark text-white flex items-center justify-center cursor-pointer shadow-accent transition-all duration-150 ease-out hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:scale-100"
+          >
+            <IconSend className="w-[18px] h-[18px]" />
+          </button>
+        </div>
+      </main>
     </div>
   );
 }
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{
-      fontSize: 10, fontWeight: 500, letterSpacing: '0.08em',
-      color: '#9e9e98', textTransform: 'uppercase',
-    }}>
+    <div className="text-[10px] font-semibold tracking-[0.1em] text-hint uppercase">
       {children}
     </div>
+  );
+}
+
+function EndpointRow({ method, path }: { method: string; path: string }) {
+  const color = method === 'DELETE' ? 'bg-danger-bg text-danger-text' : 'bg-accent-light text-accent-dark';
+  return (
+    <div className="flex items-center gap-2 text-[11px] font-mono">
+      <span className={`px-1.5 py-[1px] rounded text-[10px] font-semibold ${color}`}>{method}</span>
+      <span className="text-hint">{path}</span>
+    </div>
+  );
+}
+
+function IconUpload({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 16V4M12 4l-4 4M12 4l4 4" />
+      <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
+  );
+}
+
+function IconCheck({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
+function IconTrash({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 6h18" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+function IconSend({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 2 11 13" />
+      <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
+    </svg>
+  );
+}
+
+function IconFile({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="16" y1="13" x2="8" y2="13" />
+      <line x1="16" y1="17" x2="8" y2="17" />
+      <polyline points="10 9 9 9 8 9" />
+    </svg>
   );
 }
