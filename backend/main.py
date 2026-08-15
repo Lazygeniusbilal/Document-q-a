@@ -1,5 +1,5 @@
 import openai
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import APIRouter, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -16,6 +16,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Vercel's multi-service rewrite forwards the full matched path (including the
+# /api/backend prefix) to this service rather than stripping it, so routes are
+# mounted at that same prefix to match in both local dev and production.
+router = APIRouter(prefix="/api/backend")
+
 document_store: dict = {"filename": None, "chunks": [], "embeddings": None}
 
 
@@ -23,7 +28,7 @@ class QuestionRequest(BaseModel):
     question: str
 
 
-@app.post("/document")
+@router.post("/document")
 async def upload_document(file: UploadFile = File(...)):
     if file.content_type != "application/pdf":
         raise HTTPException(400, detail="File must be a PDF")
@@ -43,7 +48,7 @@ async def upload_document(file: UploadFile = File(...)):
     return {"filename": file.filename, "chunks": len(chunks)}
 
 
-@app.delete("/document")
+@router.delete("/document")
 async def clear_document():
     document_store["filename"] = None
     document_store["chunks"] = []
@@ -51,7 +56,7 @@ async def clear_document():
     return {"ok": True}
 
 
-@app.post("/question")
+@router.post("/question")
 async def ask_question(body: QuestionRequest):
     if not document_store["chunks"]:
         raise HTTPException(400, detail="No document uploaded yet")
@@ -66,3 +71,6 @@ async def ask_question(body: QuestionRequest):
         raise HTTPException(502, detail="Failed to generate answer") from e
 
     return {"answer": answer}
+
+
+app.include_router(router)
